@@ -1,3 +1,10 @@
+alias ta=tmux attach
+
+# --- Devtools
+alias dt=devtools
+eval "$(dt init zsh)"
+alias wsg=devtools_goto
+
 # --- Git aliases -------------------------------------------------------------
 
 # git status
@@ -51,7 +58,7 @@ alias gdf="git log --follow -c -- "
 # git count lines
 alias gcl="git ls-files imports/* | xargs wc -l"
 alias gbl="git branch --list --sort=-creatordate --no-merged"
-alias go="git checkout"
+alias got="git checkout"
 alias gob="git checkout -b"
 
 alias gfp="git fetch && git pull"
@@ -122,3 +129,7 @@ if [[ -n "$BASH_VERSION" && -f ~/.fzf.bash ]]; then
     source ~/.fzf.bash
 fi
 # zsh fzf is sourced in .casey_profile_zsh
+
+function wsgo() {
+  eval "$(devtools workspace goto $@)"
+}
