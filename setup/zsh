@@ -29,6 +29,9 @@ clone_or_pull \
     https://github.com/zsh-users/zsh-history-substring-search \
     "${ZSH_PLUGIN_DIR}/zsh-history-substring-search"
 
+# --- Oh My Zsh --
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+
 # --- fzf ---------------------------------------------------------------------
 
 if command -v fzf &>/dev/null; then
