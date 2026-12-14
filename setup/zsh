@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Installs: zsh plugins and fzf
+# Installs: zsh plugins, fzf, Oh My Zsh, and Powerlevel10k
 # Usage: bash setup/zsh [/path/to/dotfiles/repo]
 # Idempotent: Safe to rerun.
 # =============================================================================
@@ -16,6 +16,27 @@ DOTFILES="${1:-$(dirname "$SETUP_DIR")}"
 
 ZSH_PLUGIN_DIR="${ZSH_PLUGIN_DIR:-$HOME/.zsh}"
 mkdir -p "$ZSH_PLUGIN_DIR"
+
+install_pinned_checkout() {
+    local repo="$1" dest="$2" revision="$3"
+
+    if [[ ! -e "$dest/.git" ]]; then
+        log "Cloning $(basename "$dest")..."
+        git clone --depth=1 "$repo" "$dest"
+    fi
+
+    if [[ "$(git -C "$dest" rev-parse HEAD)" == "$revision" ]] &&
+       ! git -C "$dest" symbolic-ref --quiet HEAD >/dev/null; then
+        return
+    fi
+    if [[ -n "$(git -C "$dest" status --porcelain --untracked-files=no)" ]]; then
+        err "Commit or stash tracked changes in $dest before switching to $revision."
+    fi
+    if ! git -C "$dest" cat-file -e "${revision}^{commit}" 2>/dev/null; then
+        git -C "$dest" fetch --depth=1 "$repo" "$revision"
+    fi
+    git -C "$dest" checkout --detach "$revision"
+}
 
 # --- zsh-autosuggestions -----------------------------------------------------
 
@@ -42,6 +63,23 @@ else
     "${HOME}/.fzf/install" --all --no-bash --no-fish
 fi
 
-# --- Done --------------------------------------------------------------------
+# --- Oh My Zsh and Powerlevel10k ----------------------------------------------
+
+OH_MY_ZSH_DIR="$HOME/.oh-my-zsh"
+install_pinned_checkout https://github.com/ohmyzsh/ohmyzsh.git \
+    "$OH_MY_ZSH_DIR" 964ddf789b022b6958b27d02d7fa54f552de21e9
+
+mkdir -p "$OH_MY_ZSH_DIR/custom/themes"
+install_pinned_checkout https://github.com/romkatv/powerlevel10k.git \
+    "$OH_MY_ZSH_DIR/custom/themes/powerlevel10k" 3308262dfbd743b6e1d3956a2b5572f7a049d692
+
+P10K_CONFIG="$HOME/.p10k.zsh"
+if [[ -e "$P10K_CONFIG" && ! -L "$P10K_CONFIG" ]] &&
+   [[ -e "$P10K_CONFIG.bak" || -L "$P10K_CONFIG.bak" ]]; then
+    err "Move $P10K_CONFIG.bak before linking the Powerlevel10k config."
+fi
+make_symlink "$DOTFILES/p10k.zsh" "$P10K_CONFIG"
+
+# --- Done ---------------------------------------------------------------------
 
 log "Completed zsh setup. Run: source ~/.zshrc"
