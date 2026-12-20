@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Linux only: vim-style arrow keys (Right Alt + h/j/k/l) via keyd
+# Installs: keyd (apt), enables its systemd service
+# Copies:   dotfiles/keyd/default.conf -> /etc/keyd/default.conf (root-owned)
+# Usage: bash setup/keyboard [/path/to/dotfiles/repo]
+# Idempotent: Safe to rerun. Only prompts for sudo when something changes.
+# =============================================================================
+
+set -e
+
+LOGGER_SCRIPT_NAME="keyboard"
+
+SETUP_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "${SETUP_DIR}/utils"
+
+DOTFILES="${1:-$(dirname "$SETUP_DIR")}"
+
+CONFIG_SRC="${DOTFILES}/keyd/default.conf"
+CONFIG_DEST="/etc/keyd/default.conf"
+
+if [[ "$(uname -s)" != "Linux" ]]; then
+    log "Not Linux; skipping (use Karabiner on macOS)"
+    exit 0
+fi
+
+[[ -f "$CONFIG_SRC" ]] || err "Missing config: $CONFIG_SRC"
+
+# --- Install keyd ------------------------------------------------------------
+
+# Debian/Ubuntu package the binary as keyd.rvaiya (name clash); upstream is keyd.
+if command -v keyd &>/dev/null || command -v keyd.rvaiya &>/dev/null; then
+    log "keyd already installed"
+elif command -v apt-get &>/dev/null; then
+    log "Installing keyd via apt..."
+    sudo apt-get install -y keyd
+else
+    err "keyd not installed and apt-get unavailable. Install keyd manually: https://github.com/rvaiya/keyd"
+fi
+
+# --- Config ------------------------------------------------------------------
+# Copied rather than symlinked: keyd runs as root and /etc should not depend
+# on a path inside $HOME. Rerun this script after editing the config.
+
+CONFIG_CHANGED=true
+if cmp -s "$CONFIG_SRC" "$CONFIG_DEST" 2>/dev/null; then
+    CONFIG_CHANGED=false
+    log "Config up to date: $CONFIG_DEST"
+fi
+
+if $CONFIG_CHANGED; then
+    if [[ -e "$CONFIG_DEST" ]]; then
+        warn "Replacing ${CONFIG_DEST}. Created backup at ${CONFIG_DEST}.bak"
+        sudo cp "$CONFIG_DEST" "${CONFIG_DEST}.bak"
+    fi
+    sudo install -D -m 644 -o root -g root "$CONFIG_SRC" "$CONFIG_DEST"
+    log "Installed config: $CONFIG_DEST"
+fi
+
+# --- Service -----------------------------------------------------------------
+
+if systemctl is-enabled --quiet keyd && systemctl is-active --quiet keyd; then
+    if $CONFIG_CHANGED; then
+        sudo systemctl restart keyd
+        log "Restarted keyd to apply config"
+    else
+        log "keyd service enabled and running"
+    fi
+else
+    sudo systemctl enable --now keyd
+    log "Enabled and started keyd"
+fi
