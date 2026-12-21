@@ -1,9 +1,10 @@
-alias ta=tmux attach
 
 # --- Devtools
-alias dt=devtools
-eval "$(dt init zsh)"
-alias wsg=devtools_goto
+if (( $+commands[devtools] )); then
+  alias dt=devtools
+  eval "$(devtools init zsh)"
+  alias wsg=devtools_goto
+fi
 
 # --- Git aliases -------------------------------------------------------------
 
