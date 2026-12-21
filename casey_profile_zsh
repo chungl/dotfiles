@@ -32,3 +32,28 @@ fi
 # --- fzf (zsh) ---------------------------------------------------------------
 
 [[ -f ~/.fzf.zsh ]] && source ~/.fzf.zsh
+
+# --- PATH --------------------------------------------------------------------
+
+[[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"
+
+# --- Completions -------------------------------------------------------------
+# Each entry is "command|args that print a zsh completion script".
+# Skipped silently if the command isn't installed.
+
+(( $+functions[compdef] )) || { autoload -Uz compinit && compinit -i; }
+
+_completions=(
+  "tailscale|completion zsh"
+  # "kubectl|completion zsh"
+  # "gh|completion -s zsh"
+  # "docker|completion zsh"
+)
+
+for _entry in "${_completions[@]}"; do
+  _cmd=${_entry%%|*}
+  _args=${_entry#*|}
+  (( $+commands[$_cmd] )) || continue
+  source <(${_cmd} ${=_args} 2>/dev/null) 2>/dev/null
+done
+unset _completions _entry _cmd _args
