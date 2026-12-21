@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Installs: zsh plugins, fzf, Oh My Zsh, and Powerlevel10k
+# Installs: zsh (sets it as the default shell), zsh plugins, fzf, Oh My Zsh,
+#           and Powerlevel10k
 # Usage: bash setup/zsh [/path/to/dotfiles/repo]
 # Idempotent: Safe to rerun.
 # =============================================================================
@@ -13,6 +14,34 @@ SETUP_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "${SETUP_DIR}/utils"
 
 DOTFILES="${1:-$(dirname "$SETUP_DIR")}"
+
+# --- zsh itself and default shell --------------------------------------------
+
+if command -v zsh &>/dev/null; then
+    log "zsh already installed ($(zsh --version))"
+elif command -v brew &>/dev/null; then
+    log "Installing zsh via brew..."
+    brew install zsh
+elif command -v apt-get &>/dev/null; then
+    log "Installing zsh via apt..."
+    sudo apt-get install -y zsh
+else
+    err "zsh not installed and no supported package manager found. Install zsh manually."
+fi
+
+ZSH_BIN="$(command -v zsh)"
+CURRENT_LOGIN_SHELL="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)"
+if [[ -z "$CURRENT_LOGIN_SHELL" ]]; then
+    CURRENT_LOGIN_SHELL="$SHELL"   # macOS has no getent
+fi
+
+if [[ "$CURRENT_LOGIN_SHELL" == "$ZSH_BIN" ]]; then
+    log "zsh is already the default shell"
+else
+    grep -Fxq "$ZSH_BIN" /etc/shells || echo "$ZSH_BIN" | sudo tee -a /etc/shells >/dev/null
+    sudo chsh -s "$ZSH_BIN" "$USER"
+    log "Default shell set to $ZSH_BIN (log out and back in to take effect)"
+fi
 
 ZSH_PLUGIN_DIR="${ZSH_PLUGIN_DIR:-$HOME/.zsh}"
 mkdir -p "$ZSH_PLUGIN_DIR"

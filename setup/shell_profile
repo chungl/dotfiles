@@ -29,22 +29,18 @@ inject_line "# Extension of .bash_profile or .zshrc to store credential env vars
 
 # --- Shell rc injection ------------------------------------------------------
 
-case "$SHELL" in
-    */zsh)
-        RC="${HOME}/.zshrc"
-        inject_line "source ~/.casey_profile"     "$RC"
-        inject_line "source ~/.casey_profile_zsh" "$RC"
-        inject_line "source ~/.secrets"           "$RC"
-        log "Configured ~/.zshrc"
-        ;;
-    */bash)
-        RC="${HOME}/.bash_profile"
-        inject_line "source ~/.casey_profile" "$RC"
-        inject_line "source ~/.secrets".      "$RC"
-        log "Configured ~/.bash_profile"
-        ;;
-    *)
-        warn "Unrecognised shell: $SHELL"
-        warn "Manually add to your shell rc:  source ~/.casey_profile"
-        ;;
-esac
+# zsh is the target default shell (setup/zsh switches to it), so always
+# configure it, regardless of which shell is running the bootstrap.
+RC="${HOME}/.zshrc"
+inject_line "source ~/.casey_profile"     "$RC"
+inject_line "source ~/.casey_profile_zsh" "$RC"
+inject_line "source ~/.secrets"           "$RC"
+log "Configured ~/.zshrc"
+
+# Keep bash usable as a fallback. bash_profile shadows ~/.profile, so source it
+# explicitly (that is where ~/.local/bin gets added to PATH).
+RC="${HOME}/.bash_profile"
+inject_line '[ -f ~/.profile ] && . ~/.profile' "$RC"
+inject_line "source ~/.casey_profile" "$RC"
+inject_line "source ~/.secrets"       "$RC"
+log "Configured ~/.bash_profile"

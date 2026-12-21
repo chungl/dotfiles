@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Linux only: vim-style arrow keys (Right Alt + h/j/k/l) via keyd
-# Installs: keyd (apt), enables its systemd service
+# Linux only: macOS-style keyboard via keyd (see keyd/default.conf)
+#   Left Alt = Cmd, Left Super = Alt, Right Alt + hjkl = arrows,
+#   terminal-specific Cmd bindings via keyd-application-mapper (keyd/app.conf)
+# Installs: keyd (apt), enables its systemd service; adds $USER to group keyd
 # Copies:   dotfiles/keyd/default.conf -> /etc/keyd/default.conf (root-owned)
+# Creates:  ~/.config/keyd/app.conf -> dotfiles/keyd/app.conf
+#           ~/.local/bin/keyd-application-mapper -> dotfiles/keyd/keyd-application-mapper
+#           ~/.local/share/gnome-shell/extensions/keyd -> dotfiles/keyd/gnome-extension
+# GNOME:    enables the keyd extension; binds Super+S to the overview (Cmd+Space)
 # Usage: bash setup/keyboard [/path/to/dotfiles/repo]
 # Idempotent: Safe to rerun. Only prompts for sudo when something changes.
 # =============================================================================
@@ -63,10 +69,64 @@ if systemctl is-enabled --quiet keyd && systemctl is-active --quiet keyd; then
     if $CONFIG_CHANGED; then
         sudo systemctl restart keyd
         log "Restarted keyd to apply config"
+        sleep 1
+        if journalctl -u keyd --since "-10s" 2>/dev/null | grep -iE "error|invalid"; then
+            warn "keyd reported config problems above (journalctl -u keyd)"
+        fi
     else
         log "keyd service enabled and running"
     fi
 else
     sudo systemctl enable --now keyd
     log "Enabled and started keyd"
+fi
+
+# --- App-specific bindings (terminals) ---------------------------------------
+# keyd-application-mapper runs as you and talks to keyd's socket, which
+# requires membership in the keyd group.
+
+NEEDS_RELOGIN=false
+if id -nG "$USER" | tr ' ' '\n' | grep -qx keyd; then
+    log "Already in group keyd"
+else
+    sudo usermod -aG keyd "$USER"
+    log "Added $USER to group keyd"
+    NEEDS_RELOGIN=true
+fi
+
+mkdir -p "${HOME}/.config/keyd" "${HOME}/.local/bin" "${HOME}/.local/share/gnome-shell/extensions"
+make_symlink "${DOTFILES}/keyd/app.conf"                "${HOME}/.config/keyd/app.conf"
+make_symlink "${DOTFILES}/keyd/keyd-application-mapper" "${HOME}/.local/bin/keyd-application-mapper"
+
+# --- GNOME -------------------------------------------------------------------
+
+if [[ "${XDG_CURRENT_DESKTOP,,}" == *gnome* ]] && command -v gsettings &>/dev/null; then
+    # The extension reports the focused window to the mapper and launches it.
+    make_symlink "${DOTFILES}/keyd/gnome-extension" "${HOME}/.local/share/gnome-shell/extensions/keyd"
+
+    ENABLED="$(gsettings get org.gnome.shell enabled-extensions)"
+    if [[ "$ENABLED" == *"'keyd'"* ]]; then
+        log "GNOME extension keyd already enabled"
+    else
+        NEW="$(python3 -I -c 'import ast,sys; v=sys.argv[1].removeprefix("@as ").strip(); l=ast.literal_eval(v); l.append("keyd"); print(l)' "$ENABLED")"
+        gsettings set org.gnome.shell enabled-extensions "$NEW"
+        log "Enabled GNOME extension keyd"
+        NEEDS_RELOGIN=true
+    fi
+
+    # Cmd+Space sends Super+S; make that open the overview (app search).
+    if [[ "$(gsettings get org.gnome.shell.keybindings toggle-overview)" == *"<Super>s"* ]]; then
+        log "Super+S already opens the overview"
+    else
+        gsettings set org.gnome.shell.keybindings toggle-overview "['<Super>s']"
+        log "Bound Super+S to the overview"
+    fi
+else
+    warn "Not GNOME: per-app bindings need keyd-application-mapper started another way (see its source)"
+fi
+
+# --- Done --------------------------------------------------------------------
+
+if $NEEDS_RELOGIN; then
+    warn "Log out and back in to activate per-app (terminal) bindings"
 fi
