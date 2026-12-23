@@ -121,6 +121,11 @@ if [[ "${XDG_CURRENT_DESKTOP,,}" == *gnome* ]] && command -v gsettings &>/dev/nu
         gsettings set org.gnome.shell.keybindings toggle-overview "['<Super>s']"
         log "Bound Super+S to the overview"
     fi
+    # GNOME's default Super+S opens Quick Settings and would shadow the overview.
+    if [[ "$(gsettings get org.gnome.shell.keybindings toggle-quick-settings)" == *"<Super>s"* ]]; then
+        gsettings set org.gnome.shell.keybindings toggle-quick-settings "[]"
+        log "Unbound Super+S from Quick Settings"
+    fi
 else
     warn "Not GNOME: per-app bindings need keyd-application-mapper started another way (see its source)"
 fi
