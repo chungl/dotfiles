@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Linux only: Firefox preferences
+# Creates:  <profile>/user.js -> dotfiles/firefox/user.js (snap, deb, XDG)
+# Usage: bash setup/firefox [/path/to/dotfiles/repo]
+# Idempotent: Safe to rerun. Restart Firefox to apply changes.
+# =============================================================================
+
+set -e
+
+LOGGER_SCRIPT_NAME="firefox"
+
+SETUP_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "${SETUP_DIR}/utils"
+
+if [[ "$(uname -s)" != "Linux" ]]; then
+    log "Not Linux; skipping"
+    exit 0
+fi
+
+DOTFILES="${1:-$(dirname "$SETUP_DIR")}"
+
+FOUND=false
+for root in "${HOME}/snap/firefox/common/.mozilla/firefox" \
+            "${HOME}/.mozilla/firefox" \
+            "${HOME}/.config/mozilla/firefox"; do
+    # prefs.js marks a directory as a profile that Firefox has used.
+    for prefs in "$root"/*/prefs.js; do
+        [[ -f "$prefs" ]] || continue
+        FOUND=true
+        make_symlink "${DOTFILES}/firefox/user.js" "$(dirname "$prefs")/user.js"
+    done
+done
+
+$FOUND || warn "No Firefox profile found. Open Firefox once, then rerun this script"

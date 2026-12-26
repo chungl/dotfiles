@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# =============================================================================
+# GNOME only: trackpad settings
+# Sets: click method to 'fingers' (1 = left, 2 = right, 3 = middle), so that
+#       clicking near the bottom edge is not taken as a middle click
+# Usage: bash setup/trackpad
+# Idempotent: Safe to rerun.
+# =============================================================================
+
+set -e
+
+LOGGER_SCRIPT_NAME="trackpad"
+
+SETUP_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "${SETUP_DIR}/utils"
+
+if [[ "$(uname -s)" != "Linux" || "${XDG_CURRENT_DESKTOP,,}" != *gnome* ]] || ! command -v gsettings &>/dev/null; then
+    log "Not GNOME on Linux; skipping"
+    exit 0
+fi
+
+gsettings set org.gnome.desktop.peripherals.touchpad click-method 'fingers'
+log "Trackpad click method: fingers"

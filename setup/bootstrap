@@ -36,6 +36,8 @@ bash "${SETUP_DIR}/sqlite"        "$DOTFILES"
 # --- Install software --------------------------------------------------------
 bash "${SETUP_DIR}/zsh"           "$DOTFILES"
 bash "${SETUP_DIR}/keyboard"      "$DOTFILES"
+bash "${SETUP_DIR}/trackpad"
+bash "${SETUP_DIR}/firefox"       "$DOTFILES"
 
 # --- Done --------------------------------------------------------------------
 
